@@ -1,0 +1,12 @@
+# Godot 4
+.godot/
+*.translation
+export/
+.import/
+
+# Export web (se regenera con Godot)
+web_shell/game/*
+!web_shell/game/.gitkeep
+
+# macOS
+.DS_Store

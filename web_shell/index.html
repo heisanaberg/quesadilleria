@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quesadillería</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Quesadillería</h1>
+    <button id="fs" type="button">Pantalla completa</button>
+  </header>
+  <main>
+    <div class="stage" id="stage">
+      <!-- Export HTML5 de Godot: web_shell/game/index.html -->
+      <iframe id="game" src="game/index.html" title="Quesadillería" allow="fullscreen; autoplay" loading="eager"></iframe>
+      <p class="missing" id="missing" hidden>
+        No se encontró el juego exportado. Exporta el preset «Web» de Godot a
+        <code>web_shell/game/index.html</code> (ver README).
+      </p>
+    </div>
+  </main>
+  <script>
+    const frame = document.getElementById('game');
+    const stage = document.getElementById('stage');
+    document.getElementById('fs').addEventListener('click', () => stage.requestFullscreen?.());
+    fetch('game/index.html', { method: 'HEAD' })
+      .then(r => { if (!r.ok) throw 0; })
+      .catch(() => { frame.hidden = true; document.getElementById('missing').hidden = false; });
+  </script>
+</body>
+</html>
