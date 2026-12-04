@@ -59,6 +59,27 @@ static func button(text: String, min_size: Vector2 = Vector2(0, 36)) -> Button:
 	return b
 
 
+## Botón con el color plano del ingrediente (esquinas redondeadas).
+static func styled_button(text: String, color: Color, min_size: Vector2 = Vector2(0, 40), font_size: int = -1) -> Button:
+	var b := button(text, min_size)
+	if font_size > 0:
+		b.add_theme_font_size_override("font_size", font_size)
+	var states := {"normal": color, "hover": color.lightened(0.18), "pressed": color.darkened(0.2), "disabled": color.darkened(0.3)}
+	for st: String in states:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = states[st]
+		sb.set_corner_radius_all(10)
+		sb.set_border_width_all(2)
+		sb.border_color = INK
+		sb.content_margin_left = 8.0
+		sb.content_margin_right = 8.0
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		b.add_theme_color_override(fc, INK if color.get_luminance() > 0.45 else Color.WHITE)
+	return b
+
+
 ## Área de contenido de una estación (debajo del título de fondo).
 static func content(station: Control) -> Control:
 	var c := Control.new()

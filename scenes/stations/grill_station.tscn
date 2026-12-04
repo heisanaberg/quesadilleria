@@ -24,9 +24,9 @@ color = Color(0.82, 0.78, 0.74, 1)
 [node name="Title" type="Label" parent="."]
 layout_mode = 0
 offset_left = 20.0
-offset_top = 10.0
+offset_top = 630.0
 offset_right = 900.0
-offset_bottom = 36.0
+offset_bottom = 652.0
 theme_override_colors/font_color = Color(0.2, 0.12, 0.06, 1)
 theme_override_font_sizes/font_size = 20
 text = "[PLACEHOLDER: Fondo Estación 2 — Comal]"

@@ -1,82 +1,125 @@
 extends Control
-## Estación 2 - Comal: varios espacios de cocción con estado Cruda -> En su punto -> Quemada.
+## Estación 2 - Comal: la tortilla cae, se llena, se dobla y se cocina con humo y anillo de cocción.
 
 const Ph = preload("res://scripts/ui/ph.gd")
+const Decor = preload("res://scripts/ui/decor.gd")
+const QView = preload("res://scripts/ui/quesadilla_view.gd")
+
+const SLOT_POS := [Vector2(435, 290), Vector2(665, 290), Vector2(895, 290), Vector2(1125, 290)]
 
 var selected := 0
-var _slots: Array = []   ## por espacio: {bg, label, bar, sel}
+var _world: Node2D
+var _views: Array = []      ## QView por espacio
+var _labels: Array = []
+var _btns: Array = []
+var _had: Array = []
+var _last: Array = []
+var _styled := -1
 var _msg: Label
 
 
 func _ready() -> void:
-	var content := Ph.content(self)
+	var decor := Decor.new()
+	decor.kind = "grill"
+	add_child(decor)
+	move_child(decor, 1)
 
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+
+	for i in GameManager.COMAL_SLOTS:
+		var q := QView.new()
+		q.name = "Quesadilla_%d" % (i + 1)
+		q.position = SLOT_POS[i]
+		q.show_ring = true
+		q.steam_enabled = true
+		_world.add_child(q)
+		_views.append(q)
+		_had.append(false)
+		_last.append({})
+
+		var lbl := Ph.label("", 15)
+		lbl.name = "Label_%d" % (i + 1)
+		lbl.position = (SLOT_POS[i] as Vector2) + Vector2(-113, 104)
+		lbl.custom_minimum_size = Vector2(226, 0)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_color_override("font_color", Color.WHITE)
+		add_child(lbl)
+		_labels.append(lbl)
+
+		var b := Button.new()
+		b.name = "Slot_%d" % (i + 1)
+		b.flat = true
+		b.position = (SLOT_POS[i] as Vector2) + Vector2(-110, -110)
+		b.custom_minimum_size = Vector2(220, 230)
+		b.size = Vector2(220, 230)
+		b.pressed.connect(_select.bind(i))
+		add_child(b)
+		_btns.append(b)
+
+	_build_controls()
+	_refresh_styles()
+
+
+func _build_controls() -> void:
+	var content := Ph.content(self)
 	var left := VBoxContainer.new()
 	left.name = "Controls"
-	left.custom_minimum_size = Vector2(270, 0)
+	left.custom_minimum_size = Vector2(262, 0)
 	left.add_theme_constant_override("separation", 4)
 	content.add_child(left)
 
 	left.add_child(Ph.label("1) Tortilla", 16))
 	for key: String in GameManager.TORTILLAS:
-		var b := Ph.button("[PLACEHOLDER: Tortilla %s]" % GameManager.TORTILLAS[key]["name"])
+		var b := Ph.styled_button("[PLACEHOLDER: Tortilla %s]" % GameManager.TORTILLAS[key]["name"], GameManager.TORTILLAS[key]["color"], Vector2(0, 32), 13)
 		b.pressed.connect(_on_tortilla.bind(key))
 		left.add_child(b)
 
 	left.add_child(Ph.label("2) Queso", 16))
-	var cheese := Ph.button("[PLACEHOLDER: Queso Oaxaca]")
+	var cheese := Ph.styled_button("[PLACEHOLDER: Queso Oaxaca]", GameManager.CHEESE["color"], Vector2(0, 32), 13)
 	cheese.pressed.connect(_on_cheese)
 	left.add_child(cheese)
 
 	left.add_child(Ph.label("3) Guisado", 16))
 	for key: String in GameManager.FILLINGS:
-		var b := Ph.button("[PLACEHOLDER: %s]" % GameManager.FILLINGS[key]["name"])
+		var b := Ph.styled_button("[PLACEHOLDER: %s]" % GameManager.FILLINGS[key]["name"], GameManager.FILLINGS[key]["color"].lightened(0.25), Vector2(0, 32), 13)
 		b.pressed.connect(_on_filling.bind(key))
 		left.add_child(b)
 
 	left.add_child(Ph.label("4) Doblar y pasar", 16))
-	var fold := Ph.button("Doblar quesadilla")
+	var fold := Ph.styled_button("Doblar quesadilla", Color(0.98, 0.7, 0.3), Vector2(0, 32), 13)
 	fold.pressed.connect(_on_fold)
 	left.add_child(fold)
-	var transfer := Ph.button("Pasar a barra de salsas →")
+	var transfer := Ph.styled_button("Pasar a barra de salsas >>", Color(0.45, 0.8, 0.45), Vector2(0, 32), 13)
 	transfer.pressed.connect(_on_transfer)
 	left.add_child(transfer)
-	var trash := Ph.button("Tirar")
+	var trash := Ph.styled_button("Tirar", Color(0.9, 0.4, 0.35), Vector2(0, 32), 13)
 	trash.pressed.connect(_on_discard)
 	left.add_child(trash)
 
 	_msg = Ph.label("", 15)
 	_msg.add_theme_color_override("font_color", Color(0.6, 0.1, 0.1))
-	_msg.custom_minimum_size = Vector2(270, 0)
+	_msg.custom_minimum_size = Vector2(250, 0)
 	left.add_child(_msg)
-
-	var row := HBoxContainer.new()
-	row.name = "ComalRow"
-	row.position = Vector2(290, 0)
-	row.add_theme_constant_override("separation", 12)
-	content.add_child(row)
-	for i in GameManager.COMAL_SLOTS:
-		var v := VBoxContainer.new()
-		v.custom_minimum_size = Vector2(220, 0)
-		v.add_theme_constant_override("separation", 6)
-		row.add_child(v)
-		var bg := Ph.box("", Color(0.7, 0.7, 0.7), Vector2(220, 400))
-		bg.name = "Comal_%d" % (i + 1)
-		var bar := ProgressBar.new()
-		bar.max_value = GameManager.COOK_BURNT_AFTER * 1.25
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 18)
-		var sel := Ph.button("Seleccionar", Vector2(0, 44))
-		sel.pressed.connect(_select.bind(i))
-		v.add_child(bg)
-		v.add_child(bar)
-		v.add_child(sel)
-		_slots.append({"bg": bg, "label": bg.get_child(0), "bar": bar, "sel": sel})
 
 
 func _select(i: int) -> void:
 	selected = i
 	_say("")
+	_refresh_styles()
+
+
+func _refresh_styles() -> void:
+	_styled = selected
+	for i in _btns.size():
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.06) if i == selected else Color(0, 0, 0, 0)
+		sb.set_corner_radius_all(18)
+		sb.set_border_width_all(5 if i == selected else 0)
+		sb.border_color = Color(1.0, 0.9, 0.3)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			(_btns[i] as Button).add_theme_stylebox_override(st, sb)
 
 
 func _say(text: String) -> void:
@@ -97,37 +140,25 @@ func _on_tortilla(type: String) -> void:
 		if target < 0:
 			_say("No hay espacios libres en el comal.")
 			return
-		selected = target
+		_select(target)
 	GameManager.comal_place_tortilla(target, type)
 	_say("")
 
 
 func _on_cheese() -> void:
-	if not GameManager.comal_add_cheese(selected):
-		_say("Necesitas una tortilla sin doblar y sin queso en el comal %d." % (selected + 1))
-	else:
-		_say("")
+	_say("" if GameManager.comal_add_cheese(selected) else "Necesitas una tortilla sin doblar y sin queso en el comal %d." % (selected + 1))
 
 
 func _on_filling(key: String) -> void:
-	if not GameManager.comal_add_filling(selected, key):
-		_say("Necesitas una tortilla sin doblar y sin guisado en el comal %d." % (selected + 1))
-	else:
-		_say("")
+	_say("" if GameManager.comal_add_filling(selected, key) else "Necesitas una tortilla sin doblar y sin guisado en el comal %d." % (selected + 1))
 
 
 func _on_fold() -> void:
-	if not GameManager.comal_fold(selected):
-		_say("Para doblar: tortilla con queso o guisado, sin doblar.")
-	else:
-		_say("")
+	_say("" if GameManager.comal_fold(selected) else "Para doblar: tortilla con queso o guisado, sin doblar.")
 
 
 func _on_transfer() -> void:
-	if not GameManager.comal_transfer(selected):
-		_say("Primero dobla la quesadilla del comal %d." % (selected + 1))
-	else:
-		_say("Enviada a la barra de salsas.")
+	_say("Enviada a la barra de salsas." if GameManager.comal_transfer(selected) else "Primero dobla la quesadilla del comal %d." % (selected + 1))
 
 
 func _on_discard() -> void:
@@ -135,52 +166,42 @@ func _on_discard() -> void:
 	_say("")
 
 
+func _ghost(i: int) -> void:
+	# Copia que vuela hacia arriba cuando la quesadilla sale del comal.
+	var g := QView.new()
+	g.position = SLOT_POS[i]
+	_world.add_child(g)
+	g.snap(_last[i])
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(g, "position:y", float((SLOT_POS[i] as Vector2).y) - 170.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(g, "modulate:a", 0.0, 0.5)
+	tw.tween_property(g, "scale", Vector2(0.6, 0.6), 0.5)
+	tw.chain().tween_callback(g.queue_free)
+
+
 func _process(_delta: float) -> void:
-	for i in _slots.size():
-		_update_slot(i)
-
-
-func _update_slot(i: int) -> void:
-	var ui: Dictionary = _slots[i]
-	var s: Dictionary = GameManager.comal[i]
-	var bg: ColorRect = ui["bg"]
-	var lbl: Label = ui["label"]
-	var bar: ProgressBar = ui["bar"]
-	var sel: Button = ui["sel"]
-	sel.text = "▶ Comal %d (elegido) ◀" % (i + 1) if i == selected else "Seleccionar comal %d" % (i + 1)
-
-	if s.is_empty():
-		bg.color = Color(0.72, 0.72, 0.72)
-		lbl.add_theme_color_override("font_color", Ph.INK)
-		lbl.text = "[PLACEHOLDER: Comal %d]\n(vacío)" % (i + 1)
-		bar.value = 0.0
-		bar.modulate = Color.WHITE
-		return
-
-	var t := float(s["cook_time"])
-	var state := GameManager.cook_state(t)
-	var base: Color = GameManager.TORTILLAS[s["tortilla"]]["color"]
-	match state:
-		GameManager.Cook.RAW:
-			bg.color = base
-		GameManager.Cook.PERFECT:
-			bg.color = Color(0.85, 0.6, 0.25)
-		_:
-			bg.color = Color(0.13, 0.09, 0.07)
-	lbl.add_theme_color_override("font_color", Color.WHITE if state == GameManager.Cook.BURNT else Ph.INK)
-	lbl.text = "[PLACEHOLDER: Quesadilla]\nTortilla: %s\nQueso: %s\nGuisado: %s\nDoblada: %s\n\nEstado: %s\n(%.1f s)" % [
-		GameManager.TORTILLAS[s["tortilla"]]["name"],
-		"✔" if s["cheese"] else "—",
-		GameManager.FILLINGS[s["filling"]]["name"] if s["filling"] != "" else "—",
-		"Sí" if s["folded"] else "No",
-		GameManager.cook_name(state),
-		t,
-	]
-	bar.value = t
-	match state:
-		GameManager.Cook.RAW:
-			bar.modulate = Color(0.95, 0.9, 0.4)
-		GameManager.Cook.PERFECT:
-			bar.modulate = Color(0.4, 0.85, 0.4)
-		_:
-			bar.modulate = Color(0.9, 0.25, 0.2)
+	for i in GameManager.COMAL_SLOTS:
+		var s: Dictionary = GameManager.comal[i]
+		var q: QView = _views[i]
+		var lbl: Label = _labels[i]
+		if s.is_empty():
+			if _had[i]:
+				_had[i] = false
+				_ghost(i)
+			q.set_data({})
+			lbl.text = "Comal %d\n(vacío)" % (i + 1)
+			lbl.add_theme_color_override("font_color", Color(0.75, 0.75, 0.75))
+			continue
+		_had[i] = true
+		_last[i] = s.duplicate(true)
+		q.set_data(s)
+		var t := float(s["cook_time"])
+		var state := GameManager.cook_state(t)
+		lbl.text = "Comal %d: %s\n%.1f s  ·  %s" % [i + 1, GameManager.cook_name(state), t, "Doblada" if s["folded"] else "Sin doblar"]
+		var lc := Color(1.0, 0.95, 0.5)
+		if state == GameManager.Cook.PERFECT:
+			lc = Color(0.5, 1.0, 0.5)
+		elif state == GameManager.Cook.BURNT:
+			lc = Color(1.0, 0.45, 0.4)
+		lbl.add_theme_color_override("font_color", lc)

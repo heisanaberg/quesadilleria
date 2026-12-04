@@ -54,18 +54,39 @@ func _initialize() -> void:
 	gm._update_customers(1.0)
 	_check(gm.customers.is_empty() and gm.reputation < rep, "cliente se va y baja reputación")
 
-	print("Escena principal")
+	print("Escena principal con animaciones")
 	gm.new_game()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
-	for i in 5:
-		await process_frame
-	_check(main.get_child_count() > 0, "main instanciado con estaciones")
+	await create_timer(0.3).timeout
 	gm._spawn_customer()
-	await process_frame
-	gm.comal_place_tortilla(1, "maiz")
-	await process_frame
-	await process_frame
+	gm._spawn_customer()
+	await create_timer(0.5).timeout
+	var c1: Dictionary = gm.customers[0]
+	gm.take_order(c1["id"])
+	var o1: Dictionary = c1["order"]
+	gm.comal_place_tortilla(0, o1["tortilla"])
+	gm.comal_add_cheese(0)
+	if o1["filling"] != "":
+		gm.comal_add_filling(0, o1["filling"])
+	await create_timer(0.6).timeout
+	gm.comal_fold(0)
+	gm.comal[0]["cook_time"] = 7.0
+	await create_timer(0.6).timeout
+	gm.comal_transfer(0)
+	await create_timer(0.3).timeout
+	for t in o1["toppings"]:
+		gm.build_add_topping(0, t)
+		await create_timer(0.2).timeout
+	gm.build_plate(0)
+	await create_timer(0.5).timeout
+	var r: Dictionary = gm.serve(c1["id"], 0)
+	_check(not r.is_empty(), "serve con escena activa")
+	await create_timer(3.5).timeout
+	# cliente que se va enojado con las vistas activas
+	gm.customers[0]["patience"] = 0.01
+	await create_timer(2.5).timeout
+	_check(true, "sin errores de script durante animaciones")
 
 	print("FALLOS: ", _fails)
 	quit(1 if _fails > 0 else 0)

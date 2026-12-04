@@ -86,6 +86,7 @@ var _tips_at_day_start := 0.0
 var _score_today := 0
 var _spawn_timer := 0.0
 var _next_id := 1
+var _next_q := 1
 
 
 func _ready() -> void:
@@ -331,12 +332,14 @@ func comal_transfer(slot: int) -> bool:
 	if s.is_empty() or not s["folded"]:
 		return false
 	grilled.append({
+		"uid": _next_q,
 		"tortilla": s["tortilla"],
 		"cheese": s["cheese"],
 		"filling": s["filling"],
 		"cook_time": s["cook_time"],
 		"toppings": [],
 	})
+	_next_q += 1
 	comal[slot] = {}
 	changed.emit()
 	return true
@@ -402,6 +405,7 @@ func serve(customer_id: int, plated_index: int) -> Dictionary:
 	var ratio := float(c["patience"]) / float(c["patience_max"])
 	var res := evaluate(c["order"], q, ratio)
 	res["customer_name"] = c["name"]
+	res["customer_id"] = customer_id
 
 	customers.remove_at(ci)
 	plated.remove_at(plated_index)
